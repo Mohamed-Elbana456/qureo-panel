@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>لوحة تحكم أداة الحل</title>
+<style>
+  :root{--bg:#f4f7f6;--card:#fff;--ink:#12332b;--muted:#6b7f79;--line:#e2eae7;
+        --green:#0f7a5c;--green2:#0b5d46;--red:#b3261e;--amber:#8a5a00}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:"Segoe UI",Tahoma,system-ui,sans-serif;font-size:15px}
+  header{background:var(--green);color:#fff;padding:14px 18px;display:flex;
+         justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+  header h1{font-size:18px;margin:0;font-weight:600}
+  header .who{font-size:12px;opacity:.9}
+  header button.logout{background:transparent;border:1px solid rgba(255,255,255,.5);
+        color:#fff;padding:6px 12px;border-radius:9px;font-size:12.5px;cursor:pointer}
+  main{max-width:1100px;margin:18px auto;padding:0 14px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+        padding:14px 16px;margin-bottom:14px}
+  .card h2{font-size:15px;margin:0 0 10px;font-weight:600}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;
+        background:#eef4f2;color:var(--muted)}
+  .pill.on{background:#e3f5ee;color:var(--green2)}
+  .pill.off{background:#fdeceb;color:var(--red)}
+  button{border:1px solid var(--line);background:#fff;color:var(--ink);
+         padding:9px 14px;border-radius:10px;cursor:pointer;font-size:14px;font-family:inherit}
+  button:hover{background:#f6faf9}
+  button.primary{background:var(--green);border-color:var(--green);color:#fff}
+  button.primary:hover{background:var(--green2)}
+  button.danger{background:#fff;border-color:#f2c9c6;color:var(--red)}
+  button.small{padding:5px 10px;font-size:12px}
+  input{padding:10px 12px;border:1px solid var(--line);border-radius:10px;
+        font-family:inherit;font-size:15px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12.5px}
+  .bar{height:7px;background:#eef2f1;border-radius:6px;overflow:hidden;min-width:90px}
+  .bar > i{display:block;height:100%;background:var(--green)}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;direction:ltr;text-align:left}
+  .log{max-height:260px;overflow:auto;background:#0f1f1b;color:#d7e8e2;border-radius:10px;
+       padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;direction:ltr}
+  .log div{padding:1px 0;white-space:pre-wrap;word-break:break-word}
+  .muted{color:var(--muted);font-size:13px}
+  .err{color:var(--red)}
+  .empty{color:var(--muted);padding:8px 0}
+  .login{max-width:340px;margin:12vh auto;background:#fff;border:1px solid var(--line);
+         border-radius:16px;padding:24px}
+  .login h1{font-size:17px;margin:0 0 14px}
+  .login input{width:100%;margin-bottom:12px}
+  .login button{width:100%}
+  .note{font-size:12.5px;color:var(--red);min-height:18px;margin:0 0 8px}
+  @media (max-width: 640px){
+    main{padding:0 8px 40px}
+    .card{padding:12px;border-radius:12px}
+    table,tbody,tr,td{display:block;width:100%}
+    thead{display:none}
+    tr{border-bottom:1px solid var(--line);padding:8px 0}
+    tr:last-child{border-bottom:0}
+    td{border:0;padding:3px 0}
+    td::before{content:attr(data-l);display:inline-block;color:var(--muted);
+               font-size:11.5px;margin-inline-end:6px}
+    header h1{font-size:16px}
+    header .who{font-size:11px;line-height:1.5}
+  }
+</style>
+</head>
+<body>
+
+<div id="loginView" style="display:none">
+  <form class="login" onsubmit="return doLogin(event)">
+    <h1>لوحة تحكم أداة الحل</h1>
+    <p class="note" id="loginErr"></p>
+    <input id="codeIn" type="password" placeholder="كود اللوحة" autocomplete="current-password"/>
+    <button class="primary" type="submit">دخول</button>
+    <p class="muted" style="margin:12px 0 0;font-size:12px">الكود محفوظ على السيرفر، ومش بيتخزن هنا بعد قفل الصفحة.</p>
+  </form>
+</div>
+
+<div id="appView" style="display:none">
+<header>
+  <h1>لوحة تحكم أداة الحل</h1>
+  <div class="who" id="who">…</div>
+  <button class="logout" onclick="logout()">خروج</button>
+</header>
+<main>
+  <div class="card">
+    <h2>الموقع</h2>
+    <div class="row" style="margin-bottom:10px">
+      <span id="sitePill" class="pill">—</span>
+      <span class="muted" id="siteHint"></span>
+    </div>
+    <div class="row">
+      <button class="primary" onclick="setSite(true)">فتح الموقع</button>
+      <button class="danger" onclick="setSite(false)">قفل الموقع</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>المفتاح</h2>
+    <div class="row" style="margin-bottom:10px">
+      <span id="keyPill" class="pill">—</span>
+      <span class="muted" id="keyHint"></span>
+    </div>
+    <div class="row">
+      <button class="primary" onclick="setKey(true)">تفعيل المفتاح</button>
+      <button class="danger" onclick="setKey(false)">وقف المفتاح</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>الحد الأقصى للتشغيل المتزامن</h2>
+    <div class="row">
+      <input id="maxIn" type="number" min="1" max="8" step="1" value="3" style="width:90px"/>
+      <button onclick="setMax()">حفظ</button>
+      <span class="muted">الباقي بيتحط في الطابور بالترتيب.</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>نسخة بنك الإجابات</h2>
+    <div class="row" style="margin-bottom:8px">
+      <span id="bankPill" class="pill">—</span>
+      <span class="muted" id="bankInfo"></span>
+      <button class="small" onclick="syncNow()">نسخ احتياطي الآن</button>
+    </div>
+    <div class="muted" id="bankErr"></div>
+  </div>
+
+  <div class="card">
+    <h2>التشغيلات</h2>
+    <div id="runs" class="empty">لا يوجد تشغيل.</div>
+  </div>
+
+  <div class="card">
+    <h2>الطابور</h2>
+    <div id="queue" class="empty">الطابور فاضي.</div>
+  </div>
+
+  <div class="card">
+    <h2>الأخطاء</h2>
+    <div id="errors" class="empty">مفيش أخطاء.</div>
+  </div>
+
+  <div class="card">
+    <h2>آخر السطور</h2>
+    <div class="log" id="log"><div>—</div></div>
+  </div>
+</main>
+</div>
+
+<script>
+const API = "https://qureo-tool.javer.pro";
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let code = sessionStorage.getItem("qcode") || "";
+let timer = null;
+
+function show() {
+  const on = !!code;
+  document.getElementById("loginView").style.display = on ? "none" : "block";
+  document.getElementById("appView").style.display = on ? "block" : "none";
+  if (on && !timer) { tick(); timer = setInterval(tick, 2500); }
+  if (!on && timer) { clearInterval(timer); timer = null; }
+}
+
+function logout(){ code = ""; sessionStorage.removeItem("qcode"); show(); }
+
+async function doLogin(ev){
+  ev.preventDefault();
+  const v = document.getElementById("codeIn").value.trim();
+  if (!v) return false;
+  code = v;
+  const r = await fetch(API + "/admin/api/state", {headers:{"Authorization":"Bearer "+code}});
+  if (r.ok) { sessionStorage.setItem("qcode", code); document.getElementById("loginErr").textContent=""; show(); }
+  else { code=""; document.getElementById("loginErr").textContent = "الكود غلط"; }
+  return false;
+}
+
+async function post(path, body){
+  const r = await fetch(API + path, {method:"POST",
+    headers:{"Content-Type":"application/json","Authorization":"Bearer "+code},
+    body: JSON.stringify(body||{})});
+  if (r.status === 401) { logout(); return null; }
+  return r.json().catch(()=>null);
+}
+
+const setSite = open => post("/admin/api/site",{open}).then(tick);
+const setKey  = open => post("/admin/api/key",{open}).then(tick);
+const setMax  = () => post("/admin/api/max",{max:parseInt(document.getElementById("maxIn").value,10)}).then(tick);
+const syncNow = () => post("/admin/api/sync",{}).then(tick);
+const stopOne = id => post("/admin/api/stop",{id}).then(tick);
+const stopAll = () => post("/admin/api/stop_all",{}).then(tick);
+
+function render(st){
+  document.getElementById("who").textContent =
+    "الحد " + st.max + " · شغال " + st.running + " · طابور " + st.queued + " · " + st.now;
+
+  const sp = document.getElementById("sitePill");
+  sp.textContent = st.site_open ? "الموقع مفتوح للزوار" : "الموقع مقفول";
+  sp.className = "pill " + (st.site_open ? "on" : "off");
+  document.getElementById("siteHint").textContent =
+    st.site_open ? "أي حد يفتح الأداة يشوفها." : "الزوار بيشوفوا صفحة «الموقع مقفول».";
+
+  const kp = document.getElementById("keyPill");
+  kp.textContent = st.key_open ? "المفتاح مفعّل" : "المفتاح موقوف";
+  kp.className = "pill " + (st.key_open ? "on" : "off");
+  document.getElementById("keyHint").textContent =
+    st.key_code_set ? "المفتاح متسجّل على السيرفر." : "مفيش كود مفتاح متسجّل.";
+
+  document.getElementById("maxIn").value = st.max;
+
+  const b = st.bank || {};
+  const bp = document.getElementById("bankPill");
+  bp.textContent = b.enabled ? (b.pending ? "تغييرات مستنية الرفع" : "النسخ شغال") : "النسخ متوقف";
+  bp.className = "pill " + (b.enabled ? (b.pending ? "" : "on") : "off");
+  document.getElementById("bankInfo").textContent = b.enabled
+    ? ("ريبو " + b.repo + " · آخر رفع " + (b.last_push || "—") +
+       " · آخر استرجاع " + (b.last_restore || "—") + " · رفعات " + b.pushes) : "";
+  document.getElementById("bankErr").textContent = b.last_error ? ("آخر خطأ: " + b.last_error) : "";
+
+  const runs = st.accounts || [];
+  const el = document.getElementById("runs");
+  if (!runs.length) { el.className = "empty"; el.textContent = "لا يوجد تشغيل."; }
+  else {
+    el.className = "";
+    el.innerHTML = "<table><thead><tr><th>الحساب</th><th>النوع</th><th>الحالة</th><th>التقدم</th><th>الرسالة</th><th></th></tr></thead><tbody>" +
+      runs.map(a => "<tr><td class='mono' data-l='الحساب'>" + esc(a.code) + "</td><td data-l='النوع'>" + esc(a.detail) + "</td>" +
+        "<td data-l='الحالة'>" + esc(a.phase) + "</td>" +
+        "<td data-l='التقدم'><div class='bar'><i style='width:" + (a.pct||0) + "%'></i></div><span class='muted'>" + a.done + "/" + a.total + "</span></td>" +
+        "<td data-l='الرسالة'>" + esc(a.message) + "</td>" +
+        "<td>" + (a.running ? "<button class='small danger' onclick=\"stopOne('" + esc(a.id) + "')\">إيقاف</button>" : "") + "</td></tr>").join("") +
+      "</tbody></table>" +
+      (st.running ? "<div style='margin-top:10px'><button class='danger' onclick='stopAll()'>إيقاف كل التشغيلات</button></div>" : "");
+  }
+
+  const q = st.queue || [];
+  const qe = document.getElementById("queue");
+  if (!q.length) { qe.className = "empty"; qe.textContent = "الطابور فاضي."; }
+  else {
+    qe.className = "";
+    qe.innerHTML = "<table><thead><tr><th>#</th><th>الحساب</th><th>النوع</th><th>في الانتظار</th></tr></thead><tbody>" +
+      q.map(x => "<tr><td data-l='#'>" + x.pos + "</td><td class='mono' data-l='الحساب'>" + esc(x.code) +
+        "</td><td data-l='النوع'>" + esc(x.detail) + "</td><td class='muted' data-l='في الانتظار'>" + esc(x.waiting) + "</td></tr>").join("") +
+      "</tbody></table>";
+  }
+
+  const er = st.errors || [];
+  const ee = document.getElementById("errors");
+  if (!er.length) { ee.className = "empty"; ee.textContent = "مفيش أخطاء."; }
+  else {
+    ee.className = "err";
+    ee.innerHTML = er.map(e => "<div class='mono'>" + esc(e.t) + " · " + esc(e.code) + " · " + esc(e.msg) + "</div>").join("");
+  }
+
+  const lg = document.getElementById("log");
+  lg.innerHTML = (st.log || []).map(l => "<div>" + esc(l) + "</div>").join("") || "<div>—</div>";
+}
+
+async function tick(){
+  if (!code) return;
+  try {
+    const r = await fetch(API + "/admin/api/state", {cache:"no-store", headers:{"Authorization":"Bearer "+code}});
+    if (r.status === 401) { logout(); return; }
+    render(await r.json());
+  } catch(e) { /* الشبكة قطعت لحظة */ }
+}
+
+show();
+</script>
+</body>
+</html>
