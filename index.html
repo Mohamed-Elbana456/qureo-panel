@@ -122,11 +122,37 @@
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let timer = null;
 
+const API_BASE = 'https://qureo-tool.javer.pro';
+function getCode(){ try { return sessionStorage.getItem('panelCode') || ''; } catch(e){ return ''; } }
+function authHeaders(extra){
+  var h = Object.assign({}, extra || {});
+  var c = getCode();
+  if (c) h['Authorization'] = 'Bearer ' + c;
+  return h;
+}
 async function post(path, body) {
-  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'},
+  path = API_BASE + path;
+  const r = await fetch(path, {method:'POST', headers:authHeaders({'Content-Type':'application/json'}),
                                body: JSON.stringify(body || {})});
-  if (r.status === 401) { location.reload(); return null; }
+  if (r.status === 401) { logout(); return null; }
   return r.json().catch(() => null);
+}
+function logout(){ try { sessionStorage.removeItem('panelCode'); } catch(e){} location.reload(); }
+function showLogin(){
+  document.body.innerHTML = '<div style="max-width:340px;margin:12vh auto;padding:24px;border:1px solid #dfe9e4;border-radius:16px;background:#fff;font-family:Tahoma,sans-serif;direction:rtl">' +
+    '<h2 style="margin:0 0 14px;font-size:18px">لوحة تحكم أداة الحل</h2>' +
+    '<input id="pc" type="password" placeholder="كود اللوحة" style="width:100%;padding:11px;border:1px solid #dfe9e4;border-radius:10px;font-size:15px;margin-bottom:12px">' +
+    '<button id="pb" style="width:100%;padding:11px;border:0;border-radius:10px;background:#1f7a5c;color:#fff;font-size:15px;font-weight:700;cursor:pointer">دخول</button>' +
+    '<div id="pe" style="color:#b9382f;font-size:13px;margin-top:10px"></div></div>';
+  var go = async function(){
+    var c = document.getElementById('pc').value.trim();
+    if (!c) return;
+    var r = await fetch(API_BASE + '/admin/api/state', {headers:{'Authorization':'Bearer ' + c}, cache:'no-store'});
+    if (r.status === 200){ try { sessionStorage.setItem('panelCode', c); } catch(e){} location.reload(); }
+    else { document.getElementById('pe').textContent = 'الكود غلط'; }
+  };
+  document.getElementById('pb').onclick = go;
+  document.getElementById('pc').addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); });
 }
 
 async function setKey(open) { await post('/admin/api/key', {open: open}); tick(); }
@@ -203,14 +229,13 @@ function render(st) {
 
 async function tick() {
   try {
-    const r = await fetch('/admin/api/state', {cache:'no-store'});
-    if (r.status === 401) { location.reload(); return; }
+    const r = await fetch(API_BASE + '/admin/api/state', {headers:authHeaders(), cache:'no-store'});
+    if (r.status === 401) { try { sessionStorage.removeItem('panelCode'); } catch(e){} showLogin(); return; }
     render(await r.json());
   } catch (e) { /* الشبكة قطعت لحظة — نحاول تاني */ }
 }
 
-tick();
-timer = setInterval(tick, 2000);
+if (!getCode()) { showLogin(); } else { tick(); timer = setInterval(tick, 2000); }
 </script>
 </body>
 </html>
